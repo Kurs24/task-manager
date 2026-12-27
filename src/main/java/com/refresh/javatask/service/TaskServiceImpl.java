@@ -8,12 +8,15 @@ import com.refresh.javatask.repository.TaskRepository;
 import com.refresh.javatask.requestdto.TaskRequest;
 import com.refresh.javatask.responsedto.TaskResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -35,11 +38,15 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @Cacheable(cacheNames = "getTasksByStatus",
+            key = "#status == null ? 'ALL' : #status.name()")
     public List<TaskResponse> findTasks(Task.Status status) {
         if (status == null) {
-            return taskRepository.findAll().stream().map(TaskMapper::toTaskResponse).toList();
+            return taskRepository.findAll().stream().map(TaskMapper::toTaskResponse)
+                    .collect(Collectors.toCollection(ArrayList::new));
         } else {
-            return taskRepository.findByStatus(status).stream().map(TaskMapper::toTaskResponse).toList();
+            return taskRepository.findByStatus(status).stream().map(TaskMapper::toTaskResponse)
+                    .collect(Collectors.toCollection(ArrayList::new));
         }
 
     }
