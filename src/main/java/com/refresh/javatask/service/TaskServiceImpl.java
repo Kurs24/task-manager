@@ -1,5 +1,7 @@
 package com.refresh.javatask.service;
 
+import com.refresh.javatask.cache.CacheNames;
+import com.refresh.javatask.cache.TaskCacheEvictor;
 import com.refresh.javatask.entity.Task;
 import com.refresh.javatask.exception.BusinessRuleException;
 import com.refresh.javatask.exception.ResourceNotFoundException;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -27,11 +30,7 @@ public class TaskServiceImpl implements TaskService {
 
     private final TaskRepository taskRepository;
     private final Clock clock;
-
-    public static final class CacheNames {
-        public static final String TASK_BY_ID = "taskById";
-        public static final String TASK_BY_STATUS = "taskByStatus";
-    }
+    private final TaskCacheEvictor cacheEvictor;
 
     @Override
     @Transactional
@@ -76,6 +75,7 @@ public class TaskServiceImpl implements TaskService {
     public TaskResponse updateTask(TaskRequest task, Long id) {
 
         Task existingTask = taskRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task", id));
+        Task.Status oldStatus = existingTask.getStatus();
 
         if (task.getDueDate() != null && !task.getDueDate().equals(existingTask.getDueDate()) &&
                 task.getDueDate().isBefore(LocalDateTime.now(clock))) {
@@ -86,7 +86,10 @@ public class TaskServiceImpl implements TaskService {
         existingTask.setStatus(task.getStatus());
         existingTask.setDueDate(task.getDueDate());
         existingTask.setDescription(task.getDescription());
-        return TaskMapper.toTaskResponse(taskRepository.saveAndFlush(existingTask));
+        Task savedTask = taskRepository.saveAndFlush(existingTask);
+        cacheEvictor.evictAfterCommit(id, EnumSet.of(oldStatus, savedTask.getStatus()));
+
+        return TaskMapper.toTaskResponse(savedTask);
     }
 
     @Override
