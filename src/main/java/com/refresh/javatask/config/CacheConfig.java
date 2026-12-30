@@ -36,6 +36,6 @@ public class CacheConfig {
         RedisCacheWriter cacheWriter = RedisCacheWriter.create(redisConnectionFactory,
                 RedisCacheWriter.RedisCacheWriterConfigurer::immediateWrites);
 
-        return RedisCacheManager.builder(cacheWriter).cacheDefaults(config).build();
+        return RedisCacheManager.builder(cacheWriter).cacheDefaults(config).transactionAware().build();
     }
 }
