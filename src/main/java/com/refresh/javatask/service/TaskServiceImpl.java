@@ -8,7 +8,9 @@ import com.refresh.javatask.repository.TaskRepository;
 import com.refresh.javatask.requestdto.TaskRequest;
 import com.refresh.javatask.responsedto.TaskResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,8 +28,19 @@ public class TaskServiceImpl implements TaskService {
     private final TaskRepository taskRepository;
     private final Clock clock;
 
+    public static final class CacheNames {
+        public static final String TASK_BY_ID = "taskById";
+        public static final String TASK_BY_STATUS = "taskByStatus";
+    }
+
     @Override
     @Transactional
+    @Caching(
+            evict = {
+                    @CacheEvict(cacheNames = CacheNames.TASK_BY_STATUS, key = "#task.status.name()"),
+                    @CacheEvict(cacheNames = CacheNames.TASK_BY_STATUS, key = "'ALL'")
+            }
+    )
     public TaskResponse createTask(TaskRequest task) {
         if (task.getDueDate() != null && task.getDueDate().isBefore(LocalDateTime.now(clock))) {
             throw new BusinessRuleException("Due date cannot be in the past");
@@ -38,7 +51,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    @Cacheable(cacheNames = "getTasksByStatus",
+    @Cacheable(cacheNames = CacheNames.TASK_BY_STATUS,
             key = "#status == null ? 'ALL' : #status.name()")
     public List<TaskResponse> findTasks(Task.Status status) {
         if (status == null) {
@@ -52,6 +65,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @Cacheable(cacheNames = CacheNames.TASK_BY_ID, key = "#id")
     public TaskResponse findTaskById(Long id) {
         Task task = taskRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task", id));
         return TaskMapper.toTaskResponse(task);
