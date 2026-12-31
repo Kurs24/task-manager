@@ -95,10 +95,10 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional
     public void deleteTask(Long id) {
-        boolean isTaskExists = taskRepository.existsById(id);
-        if (!isTaskExists) {
-            throw new ResourceNotFoundException("Task", id);
-        }
-        taskRepository.deleteById(id);
+        Task task = taskRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task", id));
+        taskRepository.delete(task);
+
+        //caching
+        cacheEvictor.evictAfterCommit(id, EnumSet.of(task.getStatus()));
     }
 }

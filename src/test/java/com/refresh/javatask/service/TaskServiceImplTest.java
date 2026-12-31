@@ -1,5 +1,6 @@
 package com.refresh.javatask.service;
 
+import com.refresh.javatask.cache.TaskCacheEvictor;
 import com.refresh.javatask.entity.Task;
 import com.refresh.javatask.exception.BusinessRuleException;
 import com.refresh.javatask.exception.ResourceNotFoundException;
@@ -40,11 +41,13 @@ public class TaskServiceImplTest {
     @Mock
     private TaskRepository taskRepository;
 
+    @Mock
+    private TaskCacheEvictor cacheEvictor;
     private TaskServiceImpl taskService;
 
     @BeforeEach
     void beforeEach() {
-        taskService = new TaskServiceImpl(taskRepository, FIXED_CLOCK);
+        taskService = new TaskServiceImpl(taskRepository, FIXED_CLOCK, cacheEvictor);
     }
 
     @ParameterizedTest(name = "[{index}] {0}")
@@ -258,12 +261,12 @@ public class TaskServiceImplTest {
     @DisplayName("deleteTask: task not found throw error")
     void deleteTask_taskNotFound_throwError() {
         //Given
-        when(taskRepository.existsById(1L)).thenReturn(false);
+        when(taskRepository.findById(1L)).thenReturn(Optional.empty());
 
         //When
         assertThatThrownBy(() -> taskService.deleteTask(1L)).isInstanceOf(
                 ResourceNotFoundException.class).hasMessage("Task with id 1 not found");
-        verify(taskRepository).existsById(1L);
+        verify(taskRepository).findById(1L);
         verifyNoMoreInteractions(taskRepository);
     }
 
@@ -271,14 +274,15 @@ public class TaskServiceImplTest {
     @DisplayName("deleteTask: task found and successfully deleted")
     void deleteTask_taskFound_deleteSuccess() {
         //Given
-        when(taskRepository.existsById(1L)).thenReturn(true);
+        Task taskFound = taskFactory(1L, "task 1", Task.Status.IN_PROGRESS, NOW.plusDays(1), "desc 1");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(taskFound));
 
         //When
         taskService.deleteTask(1L);
 
         //Then
-        verify(taskRepository).existsById(1L);
-        verify(taskRepository).deleteById(1L);
+        verify(taskRepository).findById(1L);
+        verify(taskRepository).delete(taskFound);
         verifyNoMoreInteractions(taskRepository);
     }
 
